@@ -1,0 +1,285 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sistema Académico Integrado - SENAI</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;900&display=swap');
+        body { font-family: 'Inter', sans-serif; }
+        
+        .senai-red { background-color: #b91c1c; }
+        .status-badge { padding: 4px 12px; border-radius: 9999px; font-size: 0.70rem; font-weight: 700; text-transform: uppercase; }
+        .bg-ativo { background-color: #dcfce7; color: #166534; }
+        .bg-atencao { background-color: #fef9c3; color: #854d0e; }
+        .bg-risco { background-color: #ffedd5; color: #9a3412; }
+        .bg-critico { background-color: #fee2e2; color: #991b1b; }
+        
+        .tab-active { border-bottom: 4px solid #b91c1c; color: #b91c1c; font-weight: 800; }
+        
+        .drop-zone { border: 2px dashed #cbd5e1; transition: all 0.3s; }
+        .drop-zone.active { border-color: #b91c1c; background-color: #fef2f2; }
+
+        .no-scrollbar::-webkit-scrollbar { display: none; }
+        .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+    </style>
+</head>
+<body class="bg-slate-50 min-h-screen">
+
+    <nav class="bg-white border-b border-gray-200 px-6 pt-6 shadow-sm sticky top-0 z-50">
+        <div class="max-w-7xl mx-auto flex flex-col md:flex-row justify-between items-center gap-4">
+            <h1 class="text-2xl font-black text-slate-800 flex items-center gap-2 italic uppercase tracking-tighter">
+                <span class="senai-red text-white px-2 py-0.5 rounded italic">SENAI</span>
+                Portal Académico
+            </h1>
+            <div class="flex items-center gap-3 pb-4 md:pb-0">
+                <span id="currentDate" class="text-[10px] font-black text-slate-400 bg-slate-100 px-3 py-1 rounded-full uppercase tracking-widest"></span>
+            </div>
+        </div>
+        
+        <div class="max-w-7xl mx-auto flex gap-8 mt-4 overflow-x-auto no-scrollbar">
+            <button onclick="switchTab('engajamento')" id="tab-engajamento" class="tab-active py-3 text-xs uppercase tracking-widest whitespace-nowrap">
+                Monitor de Engajamento
+            </button>
+            <button onclick="switchTab('notas')" id="tab-notas" class="py-3 text-xs uppercase tracking-widest whitespace-nowrap text-slate-400 font-bold">
+                Consolidador de Notas
+            </button>
+        </div>
+    </nav>
+
+    <main class="max-w-7xl mx-auto p-4 md:p-8">
+
+        <!-- ABA 1: MONITOR DE ENGAJAMENTO -->
+        <div id="content-engajamento" class="space-y-6">
+            <div id="dropZoneEngajamento" class="bg-white border-2 border-dashed border-slate-300 rounded-2xl p-12 text-center shadow-sm">
+                <div class="flex flex-col items-center">
+                    <div class="bg-red-50 p-5 rounded-2xl mb-4 text-red-600">
+                        <svg xmlns="http://www.w3.org/2000/svg" class="h-12 w-12" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z" />
+                        </svg>
+                    </div>
+                    <h2 class="text-xl font-black text-slate-800 uppercase italic">Análise de Retenção</h2>
+                    <p class="text-slate-500 mb-6 text-sm">Arraste o relatório CSV/XLSX do Moodle aqui.</p>
+                    <input type="file" id="inputFileEngajamento" accept=".csv, .xlsx, .xls" class="hidden">
+                    <button onclick="document.getElementById('inputFileEngajamento').click()" class="senai-red text-white px-10 py-3.5 rounded-xl font-black shadow-lg uppercase italic text-sm">
+                        Selecionar Relatório
+                    </button>
+                </div>
+            </div>
+
+            <div id="dashboardEngajamento" class="hidden space-y-6">
+                <div class="flex flex-col lg:flex-row lg:items-end justify-between gap-6 bg-white p-6 rounded-2xl shadow-sm border border-slate-200">
+                    <div class="w-full lg:w-1/2">
+                        <label class="block text-xs font-black text-slate-400 uppercase tracking-widest mb-2">Filtrar por Curso</label>
+                        <select id="courseSelect" onchange="filterByCourse(this.value)" class="w-full bg-slate-50 border border-slate-200 text-slate-700 text-sm font-bold rounded-xl p-3 outline-none">
+                            <option value="ALL">Visualizar Todos os Cursos</option>
+                        </select>
+                    </div>
+                    <button onclick="exportToExcelFull()" class="bg-emerald-600 text-white px-6 py-3.5 rounded-xl text-xs font-black uppercase italic hover:bg-emerald-700 transition">
+                        Exportar XLSX Consolidado
+                    </button>
+                </div>
+
+                <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
+                    <div class="bg-white p-5 rounded-2xl border border-slate-200"><p class="text-slate-400 text-[10px] uppercase font-black">Total Alunos</p><h3 id="totalAlunos" class="text-3xl font-black">-</h3></div>
+                    <div class="bg-white p-5 rounded-2xl border-l-4 border-l-amber-400"><p class="text-amber-500 text-[10px] uppercase font-black">Atenção</p><h3 id="countAtencao" class="text-3xl font-black">-</h3></div>
+                    <div class="bg-white p-5 rounded-2xl border-l-4 border-l-orange-500"><p class="text-orange-500 text-[10px] uppercase font-black">Risco</p><h3 id="countRisco" class="text-3xl font-black">-</h3></div>
+                    <div class="bg-white p-5 rounded-2xl border-l-4 border-l-rose-600"><p class="text-rose-600 text-[10px] uppercase font-black">Crítico</p><h3 id="countCritico" class="text-3xl font-black">-</h3></div>
+                </div>
+
+                <div class="bg-white rounded-2xl shadow-xl border border-slate-200 overflow-hidden">
+                    <div class="overflow-x-auto">
+                        <table class="w-full text-left">
+                            <thead>
+                                <tr class="text-slate-400 text-[10px] uppercase font-black tracking-widest border-b bg-slate-50">
+                                    <th class="px-6 py-4">Estudante</th>
+                                    <th class="px-6 py-4">Último Acesso</th>
+                                    <th class="px-6 py-4 text-center">Inatividade</th>
+                                    <th class="px-6 py-4 text-center">Status</th>
+                                    <th class="px-6 py-4 text-center">Acção</th>
+                                </tr>
+                            </thead>
+                            <tbody id="tableBody" class="divide-y divide-slate-50"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- ABA 2: CONSOLIDADOR DE NOTAS -->
+        <div id="content-notas" class="hidden space-y-6">
+            <div class="bg-white shadow-sm rounded-3xl overflow-hidden border border-slate-200">
+                <div class="senai-red p-8 text-white text-center">
+                    <h2 class="text-2xl font-black uppercase italic tracking-wider">Consolidador de Notas</h2>
+                    <p class="opacity-90 mt-1 text-xs font-bold uppercase tracking-widest">Processamento Múltiplo de Pautas</p>
+                </div>
+
+                <div class="p-8 space-y-8">
+                    <div id="drop-zone-notas" class="drop-zone p-12 rounded-2xl text-center cursor-pointer bg-slate-50">
+                        <p class="text-slate-600 font-black text-lg uppercase italic">Arraste os ficheiros ODS/XLSX aqui</p>
+                        <input type="file" id="file-input-notas" class="hidden" accept=".ods,.xlsx" multiple>
+                    </div>
+                    <div id="file-tags-notas" class="flex flex-wrap gap-2"></div>
+
+                    <div id="mapping-section" class="hidden border rounded-2xl overflow-hidden">
+                        <table class="w-full text-sm">
+                            <thead class="bg-slate-50 border-b font-black text-[10px] text-slate-500 uppercase">
+                                <tr><th class="p-4 text-left">Ficheiro</th><th class="p-4 text-left">Nome da UC</th></tr>
+                            </thead>
+                            <tbody id="mapping-body" class="divide-y divide-slate-100"></tbody>
+                        </table>
+                    </div>
+
+                    <div class="text-center">
+                        <button id="btn-process-notas" class="senai-red text-white px-12 py-5 rounded-2xl font-black text-xl shadow-xl uppercase italic active:scale-95 transition">
+                            GERAR PAUTA CONSOLIDADA
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <script>
+        // Gestão de Abas
+        function switchTab(tab) {
+            document.getElementById('content-engajamento').classList.toggle('hidden', tab !== 'engajamento');
+            document.getElementById('content-notas').classList.toggle('hidden', tab !== 'notas');
+            document.getElementById('tab-engajamento').className = tab === 'engajamento' ? 'tab-active py-3 text-xs uppercase' : 'py-3 text-xs uppercase text-slate-400 font-bold';
+            document.getElementById('tab-notas').className = tab === 'notas' ? 'tab-active py-3 text-xs uppercase' : 'py-3 text-xs uppercase text-slate-400 font-bold';
+        }
+
+        document.getElementById('currentDate').innerText = 'Data: ' + new Date().toLocaleDateString('pt-BR');
+
+        // Lógica de Engajamento
+        let rawDataEng = [];
+        document.getElementById('inputFileEngajamento').onchange = (e) => {
+            const reader = new FileReader();
+            reader.onload = (ev) => {
+                const wb = XLSX.read(new Uint8Array(ev.target.result), { type: 'array' });
+                processEngajamento(XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]]));
+            };
+            reader.readAsArrayBuffer(e.target.files[0]);
+        };
+
+        function parseDate(v) {
+            if (!v) return null;
+            if (typeof v === 'number') return new Date((v - 25569) * 86400 * 1000);
+            const p = String(v).split('/');
+            return p.length === 3 ? new Date(p[2], p[1]-1, p[0]) : (isNaN(new Date(v)) ? null : new Date(v));
+        }
+
+        function processEngajamento(data) {
+            rawDataEng = data.map(row => {
+                const get = (keys) => { for(let k of keys) if(row[k]) return row[k]; return ''; };
+                const u = parseDate(get(['Último acesso', 'Ultimo acesso', 'Last access']));
+                const d = u ? Math.ceil((new Date() - u)/(1000*60*60*24)) : 999;
+                
+                let s = { label: 'Ativo', class: 'bg-ativo', action: 'Incentivar' };
+                if(d > 15) s = { label: 'Crítico', class: 'bg-critico', action: 'Resgatar' };
+                else if(d > 7) s = { label: 'Risco', class: 'bg-risco', action: 'Ligar' };
+                else if(d > 3) s = { label: 'Atenção', class: 'bg-atencao', action: 'WhatsApp' };
+
+                return {
+                    nome: get(['nome completo', 'Nome', 'Student']),
+                    curso: get(['nome do curso', 'Curso', 'Course name']) || 'Geral',
+                    tel: get(['telefone', 'Phone']),
+                    ultimo: u ? u.toLocaleDateString('pt-BR') : 'Nunca',
+                    dias: d,
+                    status: s
+                };
+            });
+
+            const sel = document.getElementById('courseSelect');
+            sel.innerHTML = '<option value="ALL">Todos os Cursos</option>';
+            [...new Set(rawDataEng.map(x => x.curso))].sort().forEach(c => sel.innerHTML += `<option value="${c}">${c}</option>`);
+            
+            document.getElementById('dashboardEngajamento').classList.remove('hidden');
+            document.getElementById('dropZoneEngajamento').classList.add('hidden');
+            renderTable(rawDataEng);
+        }
+
+        function filterByCourse(v) {
+            renderTable(v === 'ALL' ? rawDataEng : rawDataEng.filter(x => x.curso === v));
+        }
+
+        function renderTable(data) {
+            const tb = document.getElementById('tableBody');
+            tb.innerHTML = '';
+            let stats = { at:0, ri:0, cr:0 };
+            data.sort((a,b) => b.dias - a.dias).forEach(i => {
+                if(i.status.label === 'Atenção') stats.at++;
+                if(i.status.label === 'Risco') stats.ri++;
+                if(i.status.label === 'Crítico') stats.cr++;
+                tb.innerHTML += `
+                    <tr class="hover:bg-slate-50">
+                        <td class="px-6 py-4"><div class="font-bold text-sm">${i.nome}</div><div class="text-[9px] text-blue-500 font-black uppercase">${i.curso}</div></td>
+                        <td class="px-6 py-4 text-xs">${i.ultimo}</td>
+                        <td class="px-6 py-4 text-center font-black text-xs">${i.dias >= 999 ? '-' : i.dias+'d'}</td>
+                        <td class="px-6 py-4 text-center"><span class="status-badge ${i.status.class}">${i.status.label}</span></td>
+                        <td class="px-6 py-4 text-center"><button onclick="sendMsg('${i.tel}', '${i.nome}')" class="text-[10px] font-black uppercase text-red-600 hover:underline">${i.status.action}</button></td>
+                    </tr>`;
+            });
+            document.getElementById('totalAlunos').innerText = data.length;
+            document.getElementById('countAtencao').innerText = stats.at;
+            document.getElementById('countRisco').innerText = stats.ri;
+            document.getElementById('countCritico').innerText = stats.cr;
+        }
+
+        function sendMsg(t, n) {
+            if(!t) return alert("Sem contacto.");
+            window.open(`https://wa.me/${t.replace(/\D/g,'')}?text=Olá ${n}, notamos sua ausência no curso do SENAI...`, '_blank');
+        }
+
+        function exportToExcelFull() {
+            const ws = XLSX.utils.json_to_sheet(rawDataEng.map(x => ({ Nome: x.nome, Curso: x.curso, Inatividade: x.dias, Status: x.status.label })));
+            const wb = XLSX.utils.book_new();
+            XLSX.utils.book_append_sheet(wb, ws, "Relatorio");
+            XLSX.writeFile(wb, "Relatorio_SENAI.xlsx");
+        }
+
+        // Lógica de Notas
+        let filesN = [];
+        document.getElementById('drop-zone-notas').onclick = () => document.getElementById('file-input-notas').click();
+        document.getElementById('file-input-notas').onchange = (e) => {
+            filesN = Array.from(e.target.files);
+            const mb = document.getElementById('mapping-body'); mb.innerHTML = '';
+            document.getElementById('mapping-section').classList.remove('hidden');
+            filesN.forEach(f => {
+                let name = f.name.split('.')[0].replace(/Notas|Pauta/gi, "").trim();
+                mb.innerHTML += `<tr><td class="p-4 text-xs text-slate-400">${f.name}</td><td class="p-4"><input type="text" class="w-full border p-2 rounded uc-val font-bold text-xs" value="${name}"></td></tr>`;
+            });
+        };
+
+        document.getElementById('btn-process-notas').onclick = async () => {
+            if(!filesN.length) return alert("Suba os ficheiros.");
+            const cons = {};
+            const ucs = Array.from(document.querySelectorAll('.uc-val')).map(i => i.value);
+            
+            for(let i=0; i<filesN.length; i++) {
+                const wb = XLSX.read(await filesN[i].arrayBuffer());
+                XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]]).forEach(row => {
+                    const id = row["Número de identificação"] || row["ID"];
+                    if(!id) return;
+                    if(!cons[id]) cons[id] = { nome: (row["Nome"] || "") + " " + (row["Sobrenome"] || ""), n: {} };
+                    cons[id].n[ucs[i]] = row["Total do curso (Real)"] || row["Curso total"];
+                });
+            }
+
+            const rows = [["Nome", ...ucs, "Média", "Resultado"]];
+            Object.values(cons).forEach(std => {
+                const r = [std.nome]; let s=0, c=0;
+                ucs.forEach(u => { const v = parseFloat(std.n[u]); if(!isNaN(v)){ r.push(v); s+=v; c++; } else r.push("-"); });
+                const m = c>0 ? s/c : 0; r.push(m.toFixed(2)); r.push(m>=60 ? "Aprovado" : "Reprovado");
+                rows.push(r);
+            });
+
+            const wb = XLSX.utils.book_new();
+            XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(rows), "Consolidado");
+            XLSX.writeFile(wb, "Pauta_Consolidada_SENAI.xlsx");
+        };
+    </script>
+</body>
+</html>
